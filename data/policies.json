@@ -1,0 +1,32 @@
+[
+  {
+    "policy_code": "VISA_12.6_DUPLICATE_PROCESSING",
+    "title": "Duplicate Processing / Multiple Billing",
+    "content": "Applies when a cardholder is billed more than once for the same single transaction by the same merchant for the exact same amount within a short time window (typically seconds to minutes). Low-value duplicates under 50 EUR for low-risk accounts with clean dispute history qualify for AUTO_REFUND."
+  },
+  {
+    "policy_code": "VISA_10.4_OTHER_FRAUD_CARD_ABSENT",
+    "title": "Other Fraud - Card-Absent Environment (Account Takeover)",
+    "content": "Applies to unauthorized card-not-present transactions where the cardholder did not participate and 3D Secure (3DS) authentication was NOT completed (is_3ds_authenticated = 0). Rapid bursts of foreign transactions or high-risk MCCs (crypto 6051, digital gift cards 5816) indicate Account Takeover (ATO) and must be routed to ESCALATE_FRAUD."
+  },
+  {
+    "policy_code": "PSD2_SCA_LIABILITY_SHIFT",
+    "title": "PSD2 Strong Customer Authentication (3DS) Liability Shift",
+    "content": "Under European PSD2 regulations, when an online transaction is successfully authenticated via 3D Secure (is_3ds_authenticated = 1) in the user's home country, liability shifts away from the merchant. Claims of unauthorized spend on 3DS-verified transactions by users with prior FRIENDLY_FRAUD or LOST chargebacks indicate First-Party Abuse and should be routed to REJECT_DISPUTE."
+  },
+  {
+    "policy_code": "VISA_13.1_MERCHANDISE_NOT_RECEIVED",
+    "title": "Merchandise or Services Not Received",
+    "content": "Applies when a cardholder paid for goods or services that were never delivered by the expected date. Requires merchant contact attempt and proof of non-delivery. If the user has a pattern of repeat 13.1 friendly fraud claims on high-value electronics (MCC 5732), route to REJECT_DISPUTE."
+  },
+  {
+    "policy_code": "MC_4853_GAMBLING_SELF_EXCLUSION",
+    "title": "Cardholder Dispute - Gambling & Quasi-Cash Transactions",
+    "content": "Gambling deposits (MCC 7995) that are 3D Secure authenticated (is_3ds_authenticated = 1) are generally non-disputable under card scheme rules. Buyer's remorse or regret after a high-velocity sequence of authorized casino deposits does not constitute fraud and must be routed to REJECT_DISPUTE."
+  },
+  {
+    "policy_code": "VISA_13.3_NOT_AS_DESCRIBED",
+    "title": "Not as Described or Defective Merchandise",
+    "content": "Applies when received goods are materially different from the merchant's description or defective. Cardholder must provide evidence of attempting to return the goods to the merchant before a chargeback can be filed."
+  }
+]

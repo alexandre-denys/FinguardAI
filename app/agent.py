@@ -13,6 +13,7 @@ from google.genai import errors, types
 from app.db import get_transaction_details
 from app.db import get_user_transaction_velocity as _query_user_velocity
 from app.schemas import DisputeRequest, TriageDecision
+from app.rag import PolicyHybridRetriever
 
 load_dotenv(override=True)
 logger = logging.getLogger("uvicorn.error")
@@ -27,7 +28,7 @@ CRITICAL OPERATING RULES:
    - AUTO_REFUND: Low-value (< 50 EUR) duplicate charges or merchant errors for low-risk users with clean chargeback history.
    - ESCALATE_FRAUD: Signs of Account Takeover (ATO) — e.g., sudden high-velocity burst of transactions within minutes, foreign non-home countries, non-3DS authenticated (`is_3ds_authenticated == 0`), high-risk MCCs (crypto 6051, digital goods 5816).
    - REJECT_DISPUTE: Signs of Friendly Fraud / First-Party Abuse — e.g., transaction was 3DS-authenticated (`is_3ds_authenticated == 1`) in the user's home country, or the user has multiple prior `FRIENDLY_FRAUD` / `LOST` chargebacks, or high-velocity gambling self-exclusion abuse.
-3. Your `reasoning` must explicitly cite the exact deterministic numbers returned by `get_user_transaction_velocity`.
+3. Your `reasoning` must explicitly cite the exact deterministic numbers returned by `get_user_transaction_velocity` AND the `policy_code` from the retrieved compliance policies.
 """
 
 FALLBACK_MODELS = [
@@ -36,6 +37,8 @@ FALLBACK_MODELS = [
     "gemini-3.5-flash",
     "gemini-3.7-flash",
 ]
+
+_policy_retriever = PolicyHybridRetriever()
 
 
 class LLMServiceUnavailableError(RuntimeError):
@@ -82,14 +85,14 @@ def _generate_with_fallback(
     ) from last_exc
 
 
-def _run_gemini_agent(user_prompt: str) -> TriageDecision:
+def _run_gemini_agent(user_prompt: str, rag_query: str) -> TriageDecision:
     """Run the two-step tool-calling loop and enforce TriageDecision output via Gemini."""
     load_dotenv(override=True)
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not set in environment.")
 
-    primary_model = os.getenv("LLM_MODEL", "gemini-3.5-flash")
+    primary_model = os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")
     candidate_models = [primary_model] + [
         m for m in FALLBACK_MODELS if m != primary_model
     ]
@@ -130,11 +133,17 @@ def _run_gemini_agent(user_prompt: str) -> TriageDecision:
     logger.info("Executing SQL tool: get_user_transaction_velocity(user_id=%d)", user_id_arg)
     velocity_data = _query_user_velocity(user_id=user_id_arg)
 
-    # Turn 2: Feed exact SQL metrics and enforce strict Pydantic structured output
+    
+
+    # Turn 2: Feed exact SQL metrics and compliance policies and enforce strict Pydantic structured output
+    retrieved_policies = _policy_retriever.search(rag_query, top_k=2)
+
     enriched_prompt = (
         f"{user_prompt}\n\n"
         f"DETERMINISTIC SQL VELOCITY TOOL OUTPUT:\n"
-        f"{json.dumps(velocity_data, indent=2)}"
+        f"{json.dumps(velocity_data, indent=2)}\n\n"
+        f"RETRIEVED COMPLIANCE POLICIES (HYBRID RAG):\n"
+        f"{json.dumps(retrieved_policies, indent=2)}"
     )
 
     structured_response = _generate_with_fallback(
@@ -168,4 +177,9 @@ def triage_dispute(request: DisputeRequest) -> TriageDecision:
         f"DISPUTED TRANSACTION METADATA:\n"
         f"{json.dumps(tx_details, indent=2)}"
     )
-    return _run_gemini_agent(user_prompt)
+
+    rag_query = (
+        f"{request.claim_reason} merchant={tx_details['merchant_name']} "
+        f"mcc={tx_details['merchant_category_code']} 3ds={tx_details['is_3ds_authenticated']}"
+    )
+    return _run_gemini_agent(user_prompt, rag_query)

@@ -43,6 +43,10 @@ class TriageDecision(BaseModel):
             "'REJECT_DISPUTE' for suspected Friendly Fraud (e.g., 3DS-verified home country spend or repeat chargeback abuse)."
         ),
     )
+    cited_policy_code: str = Field(
+        ...,
+        description="Exact policy_code from the retrieved compliance policies that justifies this decision (e.g., 'VISA_12.6_DUPLICATE_PROCESSING').",
+    )
     confidence_score: float = Field(
         ...,
         ge=0.0,
