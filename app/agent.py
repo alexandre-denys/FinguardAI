@@ -84,8 +84,48 @@ def _generate_with_fallback(
         "The AI server is currently oversaturated. Please try again later."
     ) from last_exc
 
+def _apply_guardrails(
+    decision: TriageDecision,
+    request: DisputeRequest,
+    retrieved_policies: list[dict[str, Any]],
+) -> TriageDecision:
+    """Enforce deterministic business and anti-hallucination guardrails on LLM output."""
+    flags = list(decision.risk_flags)
+    action = decision.action
+    reasoning = decision.reasoning
 
-def _run_gemini_agent(user_prompt: str, rag_query: str) -> TriageDecision:
+    # 1. Hard Financial Cap: Never auto-refund >= 50 EUR
+    if action == "AUTO_REFUND" and request.claimed_amount_eur >= 50.0:
+        action = "ESCALATE_FRAUD"
+        flags.append("GUARDRAIL_AUTO_REFUND_CAP_EXCEEDED")
+        reasoning += " [Guardrail Override: AUTO_REFUND blocked for amount >= 50.00 EUR.]"
+
+    # 2. Anti-Hallucination: Cited policy must come from the retrieved RAG context
+    valid_codes = {p["policy_code"] for p in retrieved_policies}
+    if decision.cited_policy_code not in valid_codes:
+        flags.append("GUARDRAIL_UNGROUNDED_POLICY_CITATION")
+        action = "ESCALATE_FRAUD"
+        reasoning += (
+            f" [Guardrail Override: Cited policy '{decision.cited_policy_code}' "
+            f"was not present in retrieved RAG policies.]"
+        )
+
+    # 3. Low-Confidence Human-in-the-Loop Escalation
+    if decision.confidence_score < 0.70 and action != "ESCALATE_FRAUD":
+        action = "ESCALATE_FRAUD"
+        flags.append("GUARDRAIL_LOW_CONFIDENCE_ESCALATION")
+        reasoning += " [Guardrail Override: Confidence below 0.70 threshold; escalated for human review.]"
+
+    return decision.model_copy(
+        update={
+            "action": action,
+            "risk_flags": flags,
+            "reasoning": reasoning,
+        }
+    )
+
+
+def _run_gemini_agent(user_prompt: str, rag_query: str, request: DisputeRequest) -> TriageDecision:
     """Run the two-step tool-calling loop and enforce TriageDecision output via Gemini."""
     load_dotenv(override=True)
     api_key = os.getenv("GEMINI_API_KEY")
@@ -159,8 +199,8 @@ def _run_gemini_agent(user_prompt: str, rag_query: str) -> TriageDecision:
         ),
     )
     logger.info("TriageDecision complete.")
-    return TriageDecision.model_validate_json(structured_response.text)
-
+    decision = TriageDecision.model_validate_json(structured_response.text)
+    return _apply_guardrails(decision, request, retrieved_policies)
 
 def triage_dispute(request: DisputeRequest) -> TriageDecision:
     """Evaluate a dispute using deterministic SQL metrics and structured LLM output."""
@@ -182,4 +222,4 @@ def triage_dispute(request: DisputeRequest) -> TriageDecision:
         f"{request.claim_reason} merchant={tx_details['merchant_name']} "
         f"mcc={tx_details['merchant_category_code']} 3ds={tx_details['is_3ds_authenticated']}"
     )
-    return _run_gemini_agent(user_prompt, rag_query)
+    return _run_gemini_agent(user_prompt, rag_query, request)
