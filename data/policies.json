@@ -28,5 +28,35 @@
     "policy_code": "VISA_13.3_NOT_AS_DESCRIBED",
     "title": "Not as Described or Defective Merchandise",
     "content": "Applies when received goods are materially different from the merchant's description or defective. Cardholder must provide evidence of attempting to return the goods to the merchant before a chargeback can be filed."
+  },
+  {
+    "policy_code": "VISA_13.2_CANCELLED_RECURRING",
+    "title": "Cancelled Recurring Transaction / Subscription",
+    "content": "Applies when a merchant continues to bill a recurring subscription (e.g., streaming, MCC 4899) after the cardholder explicitly cancelled the agreement. Low-value recurring billing errors under 50 EUR for low-risk users with clean chargeback history qualify for AUTO_REFUND."
+  },
+  {
+    "policy_code": "VISA_12.5_INCORRECT_AMOUNT",
+    "title": "Incorrect Transaction Amount",
+    "content": "Applies when the transaction amount processed by the merchant differs from the amount shown on the cardholder's receipt or invoice. Requires proof of the original agreed amount."
+  },
+  {
+    "policy_code": "VISA_13.6_CREDIT_NOT_PROCESSED",
+    "title": "Credit or Refund Not Processed",
+    "content": "Applies when a merchant agreed to issue a refund or credit voucher for returned merchandise or cancelled services, but the credit never posted to the cardholder's account within 15 calendar days."
+  },
+  {
+    "policy_code": "VISA_10.1_EMV_LIABILITY_SHIFT",
+    "title": "EMV Liability Shift Counterfeit Fraud",
+    "content": "Applies to card-present counterfeit fraud where a chip-enabled card was processed on a non-EMV magnetic stripe terminal. High-value physical card-present fraud in a foreign country should be routed to ESCALATE_FRAUD."
+  },
+  {
+    "policy_code": "VISA_11.3_NO_AUTHORIZATION",
+    "title": "No Authorization Obtained",
+    "content": "Applies when a merchant settles a transaction without obtaining valid issuer authorization or processes a charge after receiving a DECLINED response."
+  },
+  {
+    "policy_code": "MC_4837_NO_CARDHOLDER_AUTHORIZATION",
+    "title": "Mastercard No Cardholder Authorization",
+    "content": "Mastercard equivalent for unauthorized transactions where the cardholder did not participate in or authorize the payment, typically involving stolen credentials or compromised card details."
   }
 ]
